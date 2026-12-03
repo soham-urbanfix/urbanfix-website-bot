@@ -1,0 +1,3 @@
+# Runtime dependencies for the Urban Assist terminal bot.
+groq>=1.0.0
+python-dotenv>=1.0.0

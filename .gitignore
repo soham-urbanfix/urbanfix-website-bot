@@ -1,0 +1,13 @@
+# Secrets - never commit the real API key or SMTP password.
+.env
+
+# Local data captured while the bot runs (leads, escalations, chat logs).
+leads.jsonl
+escalations.jsonl
+chat_logs.jsonl
+
+# Python noise.
+__pycache__/
+*.py[cod]
+.venv/
+venv/

@@ -1,0 +1,35 @@
+# urbanfix-website-bot
+
+**Urban Assist** — a terminal-based AI assistant for the UrbanFix website
+(https://www.theurbanfix.com).
+
+It answers questions about UrbanFix products, services and the website, helps
+visitors navigate, routes pricing and careers questions to the right contact,
+captures business leads, and escalates complex queries to the team.
+
+## Features
+
+- FAQ + website navigation with product/component summaries
+- Strict pricing guardrail (never quotes numbers; shares contact email/phone)
+- Careers referral to the UrbanFix LinkedIn page
+- Lead capture (name, phone, email, subject)
+- Escalation of complex/unsolved queries by email
+- Live metrics: resolution, fallback, escalation and containment rates
+
+## Quick start
+
+```powershell
+pip install -r requirements.txt
+copy .env.example .env   # then add your GROQ_API_KEY
+python main.py
+```
+
+Inside the chat: `/help`, `/metrics`, `/exit`.
+
+See [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for the full architecture, file guide and
+handover checklist.
+
+## Security
+
+`.env` (API keys, SMTP credentials) and runtime logs are git-ignored and must
+never be committed.
