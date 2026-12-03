@@ -183,6 +183,10 @@ Each visitor request is counted **once**, so a 4-turn lead capture counts as one
 - **No invented facts.** Stated in the prompt; unknown → escalate.
 - **Input validation.** Bad emails/phones are rejected and re-asked; junk JSON
   from the model becomes a fallback instead of a crash.
+- **JSON resilience.** Groq can reject a generation with `json_validate_failed`.
+  `groq_client.py` lowers reasoning effort, raises the token budget, retries with
+  a stricter instruction, and - if needed - salvages the model's plain-text
+  answer so a valid question is not met with "I didn't catch that".
 - **Email never crashes the chat.** SMTP errors are caught and archived locally.
 
 ---
@@ -198,6 +202,9 @@ Each visitor request is counted **once**, so a 4-turn lead capture counts as one
   the required contact info in code makes pricing/careers behaviour reliable.
 - **Local `.jsonl` outbox** — the MVP works with no SMTP account, and nothing is
   lost. Wire real email later without changing the bot.
+- **Retry + salvage instead of brittle single calls** — strict JSON mode can fail
+  intermittently; retrying and reusing the model's plain answer keeps the
+  conversation reliable without weakening the JSON contract.
 - **Knowledge in a Python file, not a vector DB** — the site is small; keeping
   content in `knowledge_base.py` is simpler and easier to review than RAG.
 
