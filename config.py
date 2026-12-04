@@ -71,6 +71,26 @@ ESCALATIONS_FILE = _resolve_log_path(
 # small window controls token cost and keeps responses focused.
 MAX_HISTORY_MESSAGES = 12
 
+# ---------------------------------------------------------------------------
+# Web API settings (used by api/app.py). Kept here so deployment can tune
+# behaviour with environment variables instead of editing code.
+# ---------------------------------------------------------------------------
+# A session expires after this much inactivity (seconds)...
+SESSION_IDLE_TTL_SECONDS = int(os.getenv("SESSION_IDLE_TTL_SECONDS", "1800"))
+# ...or after this absolute lifetime (seconds), whichever comes first.
+SESSION_MAX_TTL_SECONDS = int(os.getenv("SESSION_MAX_TTL_SECONDS", "86400"))
+# Hard cap on an incoming message length to avoid abuse / huge prompts.
+MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "2000"))
+# Simple per-session request limit (sliding 60-second window).
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
+# Allowed browser origins for the widget. "*" is fine for local development;
+# set the real site origin(s) in production.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "*").split(",")
+    if origin.strip()
+]
+
 
 @dataclass(frozen=True)
 class SmtpConfig:

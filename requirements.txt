@@ -1,3 +1,5 @@
-# Runtime dependencies for the Urban Assist terminal bot.
+# Runtime dependencies for the Urban Assist bot and its HTTP API.
 groq>=1.0.0
 python-dotenv>=1.0.0
+fastapi>=0.110
+uvicorn>=0.29

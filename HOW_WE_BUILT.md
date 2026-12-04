@@ -105,7 +105,11 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `tests/test_guardrails.py` | Offline unit tests for the guardrails (no API calls). |
 | `eval/golden_cases.json` | 26 golden test cases: FAQ, navigation, pricing, careers, leads, escalation, off-topic, injection and misc. |
 | `eval/run_eval.py` | Online evaluation runner (calls the model), scores routing/guardrails/fallbacks and writes temp logs to `eval/.tmp/`. |
-| `requirements.txt` | `groq`, `python-dotenv`. |
+| `api/app.py` | FastAPI HTTP layer: `/chat`, `/health`, `/session/{id}/metrics`, `/session/{id}/reset`. |
+| `api/session_store.py` | Thread-safe in-memory session store with idle + absolute TTL expiry (Redis-swappable). |
+| `api/rate_limit.py` | Per-session sliding-window rate limiter. |
+| `tests/test_session_store.py` | Offline tests for session TTL and rate limiting. |
+| `requirements.txt` | `groq`, `python-dotenv`, `fastapi`, `uvicorn`. |
 | `.env` | Real secrets (Groq key, SMTP). **Git-ignored.** |
 | `.env.example` | Template to copy when setting up on a new machine. |
 | `.gitignore` | Excludes `.env`, logs, `__pycache__`, virtualenvs. |
@@ -143,6 +147,10 @@ python tests/test_guardrails.py
 
 # 6. Run the online golden evaluation (calls the API, takes ~2 minutes)
 python eval/run_eval.py --verbose
+
+# 7. Run the HTTP API (for the website widget)
+python -m uvicorn api.app:app --reload --port 8000
+#   then open http://127.0.0.1:8000/docs
 ```
 
 Inside the chat:
@@ -150,6 +158,31 @@ Inside the chat:
 - `/help` — commands and example questions
 - `/metrics` — live session metrics
 - `/exit` — quit and print the final summary
+
+### Web API (FastAPI)
+
+```powershell
+python -m uvicorn api.app:app --reload --port 8000
+# interactive docs: http://127.0.0.1:8000/docs
+```
+
+Endpoints:
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/health` | Status, model and active sessions |
+| `POST` | `/chat` | `{ "session_id"?: "...", "message": "..." }` → `{ "session_id", "reply" }` |
+| `GET` | `/session/{id}/metrics` | That session's metric summary |
+| `POST` | `/session/{id}/reset` | Forget the session (new conversation) |
+
+Each `session_id` gets its **own bot instance**, so history and any in-progress
+lead collection are per visitor and **expire** by idle/absolute TTL. A per-session
+rate limiter protects the model. Example call:
+
+```powershell
+$body = @{ message = "What does Citiconn do?" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/chat -ContentType "application/json" -Body $body
+```
 
 ---
 
@@ -162,6 +195,9 @@ Inside the chat:
 | `URBANFIX_EMAIL` | No | Public email shown to visitors (pricing/careers/contact). Default `urbanfixd@gmail.com`. |
 | `LEAD_NOTIFICATION_EMAIL` | No | Internal inbox that receives leads/escalations. Defaults to `URBANFIX_EMAIL`; set to a test/intern inbox during development. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_USE_TLS` | No | If all set, real email is sent. Otherwise messages are queued to `.jsonl`. |
+| `SESSION_IDLE_TTL_SECONDS` / `SESSION_MAX_TTL_SECONDS` | No | Web session idle/absolute expiry in seconds (defaults 1800 / 86400). |
+| `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` | No | Input length cap and per-session rate limit (defaults 2000 / 30). |
+| `CORS_ORIGINS` | No | Comma-separated allowed widget origins (default `*` for local dev). |
 
 > **Why `override=True` in `config.py`?** The machine already had a stale
 > `GROQ_API_KEY` in its environment, and `python-dotenv` does not override

@@ -29,6 +29,17 @@ Inside the chat: `/help`, `/metrics`, `/exit`.
 See [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for the full architecture, file guide and
 handover checklist.
 
+## HTTP API
+
+```powershell
+python -m uvicorn api.app:app --reload --port 8000
+```
+
+Open http://127.0.0.1:8000/docs to try it. Endpoints: `GET /health`,
+`POST /chat`, `GET /session/{id}/metrics`, `POST /session/{id}/reset`. Each
+session gets its own bot with TTL-based expiry. See
+[HOW_WE_BUILT.md](HOW_WE_BUILT.md) for details.
+
 ## Security
 
 `.env` (API keys, SMTP credentials) and runtime logs are git-ignored and must
