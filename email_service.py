@@ -17,9 +17,8 @@ from typing import Optional
 
 from config import (
     COMPANY_NAME,
-    CONTACT_EMAIL,
-    CONTACT_PHONE,
     ESCALATIONS_FILE,
+    LEAD_EMAIL,
     LEADS_FILE,
     SMTP,
     SmtpConfig,
@@ -98,11 +97,12 @@ class EmailService:
             # Named email_subject so it never clashes with a lead's own
             # "subject" (the work they want to discuss).
             "email_subject": subject,
+            "to": LEAD_EMAIL,
             "delivery": status,
             **record,
         }
         self._archive(archive_path, archived)
-        return {"status": status, "to": CONTACT_EMAIL}
+        return {"status": status, "to": LEAD_EMAIL}
 
     def _send_email(self, subject: str, body: str) -> str:
         """Return a status string describing how the email was handled."""
@@ -112,7 +112,7 @@ class EmailService:
         message = EmailMessage()
         message["Subject"] = subject
         message["From"] = self.smtp.user
-        message["To"] = CONTACT_EMAIL
+        message["To"] = LEAD_EMAIL
         message.set_content(body)
 
         try:

@@ -19,9 +19,9 @@ from config import (
     CHAT_LOG_FILE,
     CONTACT_EMAIL,
     CONTACT_PHONE,
-    LINKEDIN_URL,
     MAX_HISTORY_MESSAGES,
 )
+import guardrails
 from email_service import EmailService
 from groq_client import GroqClient
 from knowledge_base import url_for
@@ -65,6 +65,14 @@ class UrbanAssistBot:
     # Normal conversation
     # ------------------------------------------------------------------
     def _handle_normal(self, text: str) -> str:
+        # Block obvious prompt-injection attempts before they reach the model.
+        if guardrails.detect_injection(text):
+            reply = guardrails.safe_injection_reply()
+            self._finish_turn(
+                text, reply, Outcome.ANSWERED, violations=["prompt_injection"]
+            )
+            return reply
+
         try:
             result = self.client.complete_json(
                 messages=self._messages_for_model(text),
@@ -104,20 +112,24 @@ class UrbanAssistBot:
             self.pending_query = text
             return self._start_collection("escalation", ESCALATION_FIELDS, text, reply)
 
-        # Enforce guardrails in code too, so the guarantee does not rely on the
-        # model remembering the rules.
         if action == "pricing":
-            reply = self._ensure_contact(reply)
             outcome = Outcome.PRICING_REFERRAL
         elif action == "careers":
-            reply = self._ensure_careers(reply)
             outcome = Outcome.CAREERS_REFERRAL
         elif action == "navigate":
             reply, outcome = self._apply_navigation(reply, result.get("navigate_url"))
         else:
             outcome = Outcome.ANSWERED
 
-        self._finish_turn(text, reply, outcome)
+        # Final safety net: sanitize the reply before it reaches the visitor.
+        # The model is asked to follow the rules; this guarantees the minimum
+        # even when it slips.
+        guard = guardrails.apply(reply, action)
+        if guard.violations:
+            self._system(f"guardrail: {', '.join(guard.violations)}")
+        reply = guard.reply
+
+        self._finish_turn(text, reply, outcome, violations=guard.violations)
         return reply
 
     def _messages_for_model(self, text: str) -> list[dict[str, str]]:
@@ -143,6 +155,9 @@ class UrbanAssistBot:
             return final_reply
 
         intro = (lead_in or "").strip()
+        # Sanitize the model's lead-in line too (e.g. if it quoted a price).
+        if intro:
+            intro = guardrails.apply(intro, "answer").reply.strip()
         prompt = self.collector.start_prompt()
         reply = f"{intro}\n\n{prompt}" if intro else prompt
         self._finish_turn(text, reply)
@@ -192,31 +207,8 @@ class UrbanAssistBot:
         return reply, Outcome.LEAD_CAPTURED
 
     # ------------------------------------------------------------------
-    # Guardrail helpers
+    # Navigation helper
     # ------------------------------------------------------------------
-    def _ensure_contact(self, reply: str) -> str:
-        """Make sure pricing replies always include email and phone."""
-        if CONTACT_EMAIL.lower() in reply.lower() and CONTACT_PHONE in reply:
-            return reply
-        return (
-            f"{reply}\n\nFor pricing, please contact us at {CONTACT_EMAIL} "
-            f"or call {CONTACT_PHONE}."
-        )
-
-    def _ensure_careers(self, reply: str) -> str:
-        """Make sure careers replies always mention LinkedIn and HR email."""
-        additions: list[str] = []
-        if LINKEDIN_URL not in reply:
-            additions.append(
-                "You can follow our LinkedIn page for recent posts and openings: "
-                f"{LINKEDIN_URL}"
-            )
-        if CONTACT_EMAIL.lower() not in reply.lower():
-            additions.append(f"You can also reach HR at {CONTACT_EMAIL}.")
-        if not additions:
-            return reply
-        return reply + "\n\n" + " ".join(additions)
-
     def _apply_navigation(self, reply: str, url: Optional[str]) -> tuple[str, Outcome]:
         """Attach a full URL for navigation answers and pick the outcome."""
         if not url:
@@ -230,13 +222,22 @@ class UrbanAssistBot:
     # Logging / utilities
     # ------------------------------------------------------------------
     def _finish_turn(
-        self, user_text: str, reply: str, outcome: Optional[Outcome] = None
+        self,
+        user_text: str,
+        reply: str,
+        outcome: Optional[Outcome] = None,
+        violations: Optional[list[str]] = None,
     ) -> None:
         """Store the turn for context, log it, and count the outcome once."""
         self.history.append({"role": "user", "content": user_text})
         self.history.append({"role": "assistant", "content": reply})
         self._log("user", user_text)
-        self._log("assistant", reply, outcome.value if outcome else None)
+        self._log(
+            "assistant",
+            reply,
+            outcome.value if outcome else None,
+            extra={"guardrails": violations} if violations else None,
+        )
         if outcome is not None:
             self.metrics.record(outcome)
 
@@ -248,15 +249,24 @@ class UrbanAssistBot:
             lines.append(f"{speaker}: {message['content']}")
         return "\n".join(lines)
 
-    def _log(self, role: str, content: str, outcome: Optional[str] = None) -> None:
+    def _log(
+        self,
+        role: str,
+        content: str,
+        outcome: Optional[str] = None,
+        extra: Optional[dict] = None,
+    ) -> None:
         record = {
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "session_id": self.session_id,
             "role": role,
-            "content": content,
+            # Mask PII in logs; real lead data lives in leads/escalations files.
+            "content": guardrails.redact_pii(content),
         }
         if outcome:
             record["outcome"] = outcome
+        if extra:
+            record.update(extra)
         try:
             with CHAT_LOG_FILE.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")

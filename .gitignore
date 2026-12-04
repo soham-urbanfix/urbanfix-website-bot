@@ -6,6 +6,9 @@ leads.jsonl
 escalations.jsonl
 chat_logs.jsonl
 
+# Temporary logs produced by the evaluation runner.
+eval/.tmp/
+
 # Python noise.
 __pycache__/
 *.py[cod]

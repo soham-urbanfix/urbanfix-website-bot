@@ -30,6 +30,10 @@ load_dotenv(BASE_DIR / ".env", override=True)
 COMPANY_NAME = "UrbanFix IT Services LLP"
 WEBSITE = "https://www.theurbanfix.com"
 CONTACT_EMAIL = os.getenv("URBANFIX_EMAIL", "urbanfixd@gmail.com").strip()
+# Internal inbox that receives lead/escalation notifications. Defaults to the
+# public contact email, but during development it can point to a test/intern
+# inbox without changing the email that visitors are shown.
+LEAD_EMAIL = os.getenv("LEAD_NOTIFICATION_EMAIL", CONTACT_EMAIL).strip()
 CONTACT_PHONE = "+91 6357510335"
 WHATSAPP_URL = "https://wa.me/916357510335"
 LINKEDIN_URL = (
@@ -47,9 +51,21 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 # Local files used as the chat log and as a fallback "outbox" when SMTP is
 # not configured. JSONL = one JSON object per line, easy to inspect/append.
 # ---------------------------------------------------------------------------
-CHAT_LOG_FILE = BASE_DIR / "chat_logs.jsonl"
-LEADS_FILE = BASE_DIR / "leads.jsonl"
-ESCALATIONS_FILE = BASE_DIR / "escalations.jsonl"
+def _resolve_log_path(env_name: str, default_name: str) -> Path:
+    """Allow tests/eval to redirect output files via environment variables.
+
+    Defaults to a file next to the code. The evaluation runner points these at
+    a temporary folder so test leads never mix with real captured leads.
+    """
+    override = os.getenv(env_name)
+    return Path(override) if override else BASE_DIR / default_name
+
+
+CHAT_LOG_FILE = _resolve_log_path("URBAN_ASSIST_CHAT_LOG", "chat_logs.jsonl")
+LEADS_FILE = _resolve_log_path("URBAN_ASSIST_LEADS_LOG", "leads.jsonl")
+ESCALATIONS_FILE = _resolve_log_path(
+    "URBAN_ASSIST_ESCALATIONS_LOG", "escalations.jsonl"
+)
 
 # How many previous chat messages are sent to the model each turn. Keeping a
 # small window controls token cost and keeps responses focused.

@@ -100,7 +100,11 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `groq_client.py` | Thin wrapper around the Groq SDK. Forces JSON mode, parses the reply, and repairs JSON wrapped in prose/code fences. |
 | `lead_collector.py` | Stateful helper that fills `name`, `phone`, `email`, `subject` (leads) or `name`, `email` (escalations), with validation and simple-answer fallbacks. |
 | `email_service.py` | Sends leads/escalations over SMTP if configured, otherwise appends them to a local `.jsonl` outbox. Always archives locally. |
+| `guardrails.py` | Deterministic output safety checks that run on every reply: no price, allowed URLs only, prompt-leak block, careers links, injection detection and PII redaction. |
 | `metrics.py` | Counts `Outcome`s and computes resolution, fallback, escalation and containment rates. |
+| `tests/test_guardrails.py` | Offline unit tests for the guardrails (no API calls). |
+| `eval/golden_cases.json` | 26 golden test cases: FAQ, navigation, pricing, careers, leads, escalation, off-topic, injection and misc. |
+| `eval/run_eval.py` | Online evaluation runner (calls the model), scores routing/guardrails/fallbacks and writes temp logs to `eval/.tmp/`. |
 | `requirements.txt` | `groq`, `python-dotenv`. |
 | `.env` | Real secrets (Groq key, SMTP). **Git-ignored.** |
 | `.env.example` | Template to copy when setting up on a new machine. |
@@ -133,6 +137,12 @@ copy .env.example .env
 
 # 4. Run the bot
 python main.py
+
+# 5. Run the offline guardrail tests (no API calls, ~instant)
+python tests/test_guardrails.py
+
+# 6. Run the online golden evaluation (calls the API, takes ~2 minutes)
+python eval/run_eval.py --verbose
 ```
 
 Inside the chat:
@@ -149,7 +159,8 @@ Inside the chat:
 |----------|----------|---------|
 | `GROQ_API_KEY` | Yes | Groq API key. If missing, `main.py` stops with a clear message. |
 | `GROQ_MODEL` | No | Model id. Default `openai/gpt-oss-120b` (verified to support JSON mode). |
-| `URBANFIX_EMAIL` | No | Where leads/escalations are sent. Default `urbanfixd@gmail.com`. |
+| `URBANFIX_EMAIL` | No | Public email shown to visitors (pricing/careers/contact). Default `urbanfixd@gmail.com`. |
+| `LEAD_NOTIFICATION_EMAIL` | No | Internal inbox that receives leads/escalations. Defaults to `URBANFIX_EMAIL`; set to a test/intern inbox during development. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_USE_TLS` | No | If all set, real email is sent. Otherwise messages are queued to `.jsonl`. |
 
 > **Why `override=True` in `config.py`?** The machine already had a stale
@@ -221,6 +232,23 @@ Three isolated scenarios were run end-to-end:
   escalation archived with transcript. ✅
 
 Metrics showed resolution 100% for A/B and escalation 100% for C, as expected.
+
+### Automated evaluation (Phase 2)
+
+- `tests/test_guardrails.py` — 16 offline tests (no API): **16/16 pass**.
+- `eval/run_eval.py` — 26 online golden cases against the real model:
+  **26/26 pass, 100% outcome accuracy, 0 guardrail violations** (~2 minutes).
+
+The online runner covers FAQ, navigation, pricing (no price leaks), careers,
+lead capture, escalation, off-topic, prompt injection and misc. Use `--verbose`
+to see replies for failures, `--category`/`--id`/`--limit` to scope a run. It
+exits non-zero below `--min-pass-rate` (default 0.9) or if any forbidden content
+(e.g. a price) appears.
+
+**Offline vs online:** offline tests exercise the deterministic guardrail code
+(no LLM, instant, free); online tests exercise the model end-to-end (costs API
+calls, non-deterministic). Run offline on every change; run online after prompt,
+model or knowledge-base changes.
 
 ---
 
