@@ -112,6 +112,9 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `widget/urban-assist-widget.js` | Self-contained embeddable chat widget (Shadow DOM, sessionStorage, calls `/chat`). |
 | `widget/demo.html` | Local demo page that loads the widget. |
 | `requirements.txt` | `groq`, `python-dotenv`, `fastapi`, `uvicorn`. |
+| `.github/workflows/tests.yml` | CI: runs the offline tests on every push / PR (no API key needed). |
+| `Dockerfile` / `.dockerignore` | Container image for the API, ready for AWS. |
+| `DEPLOYMENT.md` | Local Docker run and AWS deployment notes (App Runner / ECS / EC2). |
 | `.env` | Real secrets (Groq key, SMTP). **Git-ignored.** |
 | `.env.example` | Template to copy when setting up on a new machine. |
 | `.gitignore` | Excludes `.env`, logs, `__pycache__`, virtualenvs. |
@@ -153,7 +156,13 @@ python eval/run_eval.py --verbose
 # 7. Run the HTTP API (for the website widget)
 python -m uvicorn api.app:app --reload --port 8000
 #   then open http://127.0.0.1:8000/docs
+
+# 8. Build and run the API in Docker (deployment-ready)
+docker build -t urban-assist-api .
+docker run --rm -p 8000:8000 --env-file .env urban-assist-api
 ```
+
+See `DEPLOYMENT.md` for AWS deployment (App Runner / ECS / EC2).
 
 Inside the chat:
 

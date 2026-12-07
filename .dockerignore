@@ -1,0 +1,12 @@
+# Never ship secrets or local runtime data in the image.
+.env
+*.jsonl
+
+# Dev / VCS noise.
+.git/
+.github/
+__pycache__/
+*.pyc
+.venv/
+venv/
+eval/.tmp/

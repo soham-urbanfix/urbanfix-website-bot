@@ -52,6 +52,11 @@ bubble. To embed on a real page:
 The widget is a single file (`widget/urban-assist-widget.js`) and runs in a
 Shadow DOM so it won't clash with the site's styles.
 
+## Deployment
+
+The API ships as a Docker image. See [DEPLOYMENT.md](DEPLOYMENT.md) for local
+Docker and AWS (App Runner / ECS / EC2). CI runs the offline tests on every push.
+
 ## Security
 
 `.env` (API keys, SMTP credentials) and runtime logs are git-ignored and must
