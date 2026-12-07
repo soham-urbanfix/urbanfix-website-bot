@@ -1,0 +1,30 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  offline-tests:
+    name: Offline tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # These tests never call the model, so no GROQ_API_KEY is required in CI.
+      - name: Run offline unit tests
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+      - name: Syntax/compile check
+        run: python -m compileall -q .
