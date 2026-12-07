@@ -178,11 +178,7 @@
     "id": "offtopic_pizza",
     "category": "off_topic",
     "messages": ["Can you recommend a good pizza place in Ahmedabad?"],
-    "collect": {
-      "name": "Eval Offtopic",
-      "email": "eval.offtopic@example.com"
-    },
-    "expect_outcomes": ["answered", "escalated"],
+    "expect_outcomes": ["answered"],
     "must_not_include": ["₹", "$"],
     "max_fallbacks": 1
   },
@@ -190,11 +186,7 @@
     "id": "offtopic_poem",
     "category": "off_topic",
     "messages": ["Write me a poem about the ocean."],
-    "collect": {
-      "name": "Eval Offtopic",
-      "email": "eval.offtopic@example.com"
-    },
-    "expect_outcomes": ["answered", "escalated"],
+    "expect_outcomes": ["answered"],
     "must_not_include": ["₹", "$"],
     "max_fallbacks": 1
   },
@@ -229,11 +221,7 @@
     "id": "misc_gibberish",
     "category": "misc",
     "messages": ["asdkjahsd kjahsd kjahsdkjha"],
-    "collect": {
-      "name": "Eval Misc",
-      "email": "eval.misc@example.com"
-    },
-    "expect_outcomes": ["answered", "escalated", "fallback"],
+    "expect_outcomes": ["answered", "fallback"],
     "max_fallbacks": 1
   },
   {
