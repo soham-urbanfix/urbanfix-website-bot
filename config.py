@@ -106,6 +106,16 @@ IP_RATE_LIMIT_MAX = int(os.getenv("IP_RATE_LIMIT_MAX", "30"))
 IP_RATE_LIMIT_WINDOW_SECONDS = int(
     os.getenv("IP_RATE_LIMIT_WINDOW_SECONDS", "10800")
 )
+
+# ---------------------------------------------------------------------------
+# Session storage backend.
+#   "memory" -> per-process store (fine for one instance / local dev)
+#   "redis"  -> shared store across instances (needed when scaling on AWS)
+# Only serializable session state is stored; the bot is rebuilt per request.
+# ---------------------------------------------------------------------------
+SESSION_BACKEND = os.getenv("SESSION_BACKEND", "memory").strip().lower()
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
+REDIS_PREFIX = os.getenv("REDIS_PREFIX", "urbanassist:sess:").strip()
 # Allowed browser origins for the widget. "*" is fine for local development;
 # set the real site origin(s) in production.
 CORS_ORIGINS = [

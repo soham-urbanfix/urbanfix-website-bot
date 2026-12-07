@@ -72,6 +72,22 @@ class Metrics:
             "counts": {o.value: self._counts[o] for o in Outcome},
         }
 
+    def to_counts(self) -> dict:
+        """Serializable counts (only non-zero), used when persisting a session."""
+        return {outcome.value: self._counts[outcome] for outcome in Outcome if self._counts[outcome]}
+
+    @classmethod
+    def from_counts(cls, counts: dict) -> "Metrics":
+        """Rebuild metrics from a stored ``to_counts()`` dictionary."""
+        metrics = cls()
+        for key, value in (counts or {}).items():
+            try:
+                outcome = Outcome(key)
+            except ValueError:
+                continue
+            metrics._counts[outcome] = int(value)
+        return metrics
+
     def format_summary(self) -> str:
         """Render the summary as text for the terminal."""
         data = self.summary()

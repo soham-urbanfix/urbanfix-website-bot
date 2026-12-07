@@ -1,11 +1,12 @@
 """FastAPI HTTP layer for Urban Assist.
 
 Wraps the terminal bot in a small JSON API so a website chat widget can talk to
-it. Each browser session gets its own bot instance held in a TTL session store,
-so conversations are isolated and memory expires automatically.
+it. Session state is isolated per conversation and expires by TTL. Storage can
+be in-process (default) or Redis (for multiple instances), selected with
+``SESSION_BACKEND``.
 
 Run locally:
-    uvicorn api.app:app --reload --port 8000
+    python -m uvicorn api.app:app --reload --port 8000
 
 Endpoints:
     GET  /health                      service status
@@ -17,6 +18,7 @@ Endpoints:
 from __future__ import annotations
 
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -25,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from api.rate_limit import RateLimiter, client_ip_from
-from api.session_store import SessionStore
+from api.session_backend import SessionBusyError, build_backend
 from bot import UrbanAssistBot
 from config import (
     CORS_ORIGINS,
@@ -34,19 +36,14 @@ from config import (
     IP_RATE_LIMIT_WINDOW_SECONDS,
     MAX_MESSAGE_CHARS,
     RATE_LIMIT_PER_MINUTE,
-    SESSION_IDLE_TTL_SECONDS,
-    SESSION_MAX_TTL_SECONDS,
+    SESSION_BACKEND,
     validate,
 )
 
 logger = logging.getLogger("urban_assist.api")
 
-# One shared store; the factory builds a fresh bot per session.
-store = SessionStore(
-    factory=UrbanAssistBot,
-    idle_ttl=SESSION_IDLE_TTL_SECONDS,
-    max_ttl=SESSION_MAX_TTL_SECONDS,
-)
+# In-memory or Redis backed, depending on SESSION_BACKEND.
+backend = build_backend(UrbanAssistBot)
 
 # Protects the model from message bursts from a single session (30/min).
 limiter = RateLimiter(RATE_LIMIT_PER_MINUTE, window_seconds=60)
@@ -59,7 +56,9 @@ ip_limiter = RateLimiter(IP_RATE_LIMIT_MAX, window_seconds=IP_RATE_LIMIT_WINDOW_
 async def lifespan(_app: FastAPI):
     """Fail fast at startup if configuration (e.g. the API key) is missing."""
     validate()
-    logger.info("Urban Assist API starting (model=%s)", GROQ_MODEL)
+    logger.info(
+        "Urban Assist API starting (model=%s, sessions=%s)", GROQ_MODEL, SESSION_BACKEND
+    )
     yield
     logger.info("Urban Assist API stopping")
 
@@ -68,8 +67,6 @@ app = FastAPI(title="Urban Assist API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    # Allowed browser origins for the future widget. "*" is fine for local dev;
-    # set the real site origin(s) via CORS_ORIGINS in production.
     allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
@@ -90,6 +87,7 @@ class ChatResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     model: str
+    backend: str
     active_sessions: int
 
 
@@ -101,7 +99,10 @@ def root() -> dict:
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(
-        status="ok", model=GROQ_MODEL, active_sessions=store.active_count()
+        status="ok",
+        model=GROQ_MODEL,
+        backend=SESSION_BACKEND,
+        active_sessions=backend.active_count(),
     )
 
 
@@ -114,7 +115,7 @@ def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
             status_code=400, detail="message must not be empty or whitespace"
         )
 
-    # Coarse per-IP cap before we create a bot (30 messages / 3 hours by default).
+    # Coarse per-IP cap before we do any work (30 messages / 3 hours by default).
     client_ip = client_ip_from(
         http_request.headers,
         http_request.client.host if http_request.client else None,
@@ -128,7 +129,8 @@ def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
             ),
         )
 
-    session_id, entry = store.get_or_create(request.session_id)
+    # Resolve the session id up front so the burst limiter can key on it.
+    session_id = request.session_id or uuid.uuid4().hex
 
     if not limiter.allow(session_id):
         raise HTTPException(
@@ -137,9 +139,12 @@ def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
         )
 
     try:
-        # The per-session lock prevents two simultaneous turns on one bot.
-        with entry.lock:
-            reply = entry.value.handle(message)
+        session_id, reply = backend.handle(session_id, message)
+    except SessionBusyError:
+        raise HTTPException(
+            status_code=429,
+            detail="This chat is busy. Please try again in a moment.",
+        )
     except Exception:  # noqa: BLE001 - map any failure to a clean 500
         logger.exception("chat handling failed for session %s", session_id)
         raise HTTPException(
@@ -152,15 +157,15 @@ def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
 @app.get("/session/{session_id}/metrics")
 def session_metrics(session_id: str) -> dict:
     """Return the metric summary for a live session."""
-    entry = store.get(session_id)
-    if entry is None:
+    summary = backend.metrics(session_id)
+    if summary is None:
         raise HTTPException(status_code=404, detail="Session not found or expired.")
-    return entry.value.metrics.summary()
+    return summary
 
 
 @app.post("/session/{session_id}/reset")
 def reset_session(session_id: str) -> dict:
     """Forget a session immediately (new conversation)."""
-    store.reset(session_id)
+    backend.reset(session_id)
     limiter.reset(session_id)
     return {"status": "reset", "session_id": session_id}

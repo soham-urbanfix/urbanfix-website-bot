@@ -62,6 +62,34 @@ class UrbanAssistBot:
         return self.metrics.format_summary()
 
     # ------------------------------------------------------------------
+    # State (de)serialization for Redis / external session stores
+    # ------------------------------------------------------------------
+    def to_state(self) -> dict:
+        """Return a JSON-serializable snapshot of this conversation.
+
+        Only data is stored (history, in-progress collector, metrics); the
+        Groq client and other live objects are recreated on restore.
+        """
+        return {
+            "history": list(self.history[-MAX_HISTORY_MESSAGES:]),
+            "collector": self.collector.to_state() if self.collector else None,
+            "pending_query": self.pending_query,
+            "metrics": self.metrics.to_counts(),
+        }
+
+    @classmethod
+    def from_state(cls, state: dict) -> "UrbanAssistBot":
+        """Rebuild a bot from a stored ``to_state()`` snapshot."""
+        bot = cls()
+        bot.history = list(state.get("history") or [])
+        bot.pending_query = state.get("pending_query", "")
+        collector_state = state.get("collector")
+        if collector_state:
+            bot.collector = LeadCollector.from_state(bot.client, collector_state)
+        bot.metrics = Metrics.from_counts(state.get("metrics", {}))
+        return bot
+
+    # ------------------------------------------------------------------
     # Normal conversation
     # ------------------------------------------------------------------
     def _handle_normal(self, text: str) -> str:

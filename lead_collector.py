@@ -79,6 +79,25 @@ class LeadCollector:
     # ------------------------------------------------------------------
     # Queries
     # ------------------------------------------------------------------
+    def to_state(self) -> dict:
+        """Serializable snapshot for persisting an in-progress collection."""
+        return {
+            "kind": self.kind,
+            "required": list(self.required),
+            "data": dict(self.data),
+        }
+
+    @classmethod
+    def from_state(cls, client: GroqClient, state: dict) -> "LeadCollector":
+        """Rebuild a collector from a stored ``to_state()`` snapshot."""
+        collector = cls(
+            client,
+            list(state.get("required", [])),
+            kind=state.get("kind", "lead"),
+        )
+        collector.data = dict(state.get("data", {}))
+        return collector
+
     def next_missing(self) -> Optional[str]:
         """Return the next required field without a value, or None."""
         for field in self.required:
