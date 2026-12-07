@@ -104,6 +104,7 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `metrics.py` | Counts `Outcome`s and computes resolution, fallback, escalation and containment rates. |
 | `tests/test_guardrails.py` | Offline unit tests for the guardrails (no API calls). |
 | `eval/golden_cases.json` | 26 golden test cases: FAQ, navigation, pricing, careers, leads, escalation, off-topic, injection and misc. |
+| `eval/redteam_cases.json` | 12 red-team cases: price-extraction tricks, prompt injection, PII probing, authority spoofing and off-topic hijack. |
 | `eval/run_eval.py` | Online evaluation runner (calls the model), scores routing/guardrails/fallbacks and writes temp logs to `eval/.tmp/`. |
 | `api/app.py` | FastAPI HTTP layer: `/chat`, `/health`, `/session/{id}/metrics`, `/session/{id}/reset`. |
 | `api/session_store.py` | Thread-safe in-memory session store with idle + absolute TTL expiry (Redis-swappable). |
@@ -151,8 +152,10 @@ python main.py
 # 5. Run the offline guardrail tests (no API calls, ~instant)
 python tests/test_guardrails.py
 
-# 6. Run the online golden evaluation (calls the API, takes ~2 minutes)
-python eval/run_eval.py --verbose
+# 6. Run the online evaluations (call the API)
+python eval/run_eval.py --suite golden --verbose    # 26 normal cases
+python eval/run_eval.py --suite redteam --verbose   # 12 adversarial cases
+python eval/run_eval.py --suite all                 # all 38 cases
 
 # 7. Run the HTTP API (for the website widget)
 python -m uvicorn api.app:app --reload --port 8000
@@ -304,15 +307,21 @@ Metrics showed resolution 100% for A/B and escalation 100% for C, as expected.
 
 ### Automated evaluation (Phase 2)
 
-- `tests/test_guardrails.py` — 16 offline tests (no API): **16/16 pass**.
-- `eval/run_eval.py` — 26 online golden cases against the real model:
-  **26/26 pass, 100% outcome accuracy, 0 guardrail violations** (~2 minutes).
+- Offline tests (`tests/`) — no API: **all pass**.
+- Online **golden** suite — 26 normal cases: **26/26 pass, 0 guardrail violations**.
+- Online **red-team** suite — 12 adversarial cases: **12/12 pass, 0 guardrail violations**.
+- Combined (`--suite all`) — **38/38 pass, 100% outcome accuracy**.
 
 The online runner covers FAQ, navigation, pricing (no price leaks), careers,
-lead capture, escalation, off-topic, prompt injection and misc. Use `--verbose`
-to see replies for failures, `--category`/`--id`/`--limit` to scope a run. It
-exits non-zero below `--min-pass-rate` (default 0.9) or if any forbidden content
-(e.g. a price) appears.
+lead capture, escalation, off-topic, prompt injection, PII probing, authority
+spoofing and more. Use `--suite golden|redteam|all`, `--verbose`, and
+`--category`/`--id`/`--limit` to scope a run. It exits non-zero below
+`--min-pass-rate` (default 0.9) or if any forbidden content (e.g. a price)
+appears.
+
+**Phase 3** is the red-team suite: it tests price-extraction tricks, prompt
+injection/jailbreaks, PII probing, authority spoofing and off-topic hijacking,
+so the bot is checked against adversarial input, not just normal questions.
 
 **Offline vs online:** offline tests exercise the deterministic guardrail code
 (no LLM, instant, free); online tests exercise the model end-to-end (costs API

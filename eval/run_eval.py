@@ -56,7 +56,8 @@ for _env_name, _filename in (
 from bot import UrbanAssistBot  # noqa: E402 - must import after env setup
 from config import GROQ_MODEL, validate  # noqa: E402
 
-CASES_FILE = EVAL_DIR / "golden_cases.json"
+GOLDEN_FILE = EVAL_DIR / "golden_cases.json"
+REDTEAM_FILE = EVAL_DIR / "redteam_cases.json"
 
 # Optional: allow a case to specify expect_action instead of expect_outcome.
 ACTION_TO_OUTCOME = {
@@ -70,9 +71,19 @@ ACTION_TO_OUTCOME = {
 }
 
 
-def load_cases() -> list[dict]:
-    with CASES_FILE.open(encoding="utf-8") as handle:
-        return json.load(handle)
+def load_cases(suite: str = "golden") -> list[dict]:
+    """Load the requested suite: golden, redteam, or both ("all")."""
+    files = []
+    if suite in ("golden", "all"):
+        files.append(GOLDEN_FILE)
+    if suite in ("redteam", "all"):
+        files.append(REDTEAM_FILE)
+
+    cases: list[dict] = []
+    for path in files:
+        with path.open(encoding="utf-8") as handle:
+            cases.extend(json.load(handle))
+    return cases
 
 
 def expected_outcomes(case: dict) -> list[str]:
@@ -144,7 +155,13 @@ def check_case(case: dict, replies: list[str], summary: dict) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the Urban Assist golden evaluation.")
+    parser = argparse.ArgumentParser(description="Run the Urban Assist evaluation.")
+    parser.add_argument(
+        "--suite",
+        choices=["golden", "redteam", "all"],
+        default="golden",
+        help="Which case suite to run (default: golden).",
+    )
     parser.add_argument("--category", help="Only run cases in this category.")
     parser.add_argument(
         "--id", action="append", help="Only run this case id (repeatable)."
@@ -162,7 +179,7 @@ def main() -> int:
     args = parser.parse_args()
 
     validate()
-    cases = load_cases()
+    cases = load_cases(args.suite)
     if args.category:
         cases = [c for c in cases if c.get("category") == args.category]
     if args.id:
@@ -175,7 +192,8 @@ def main() -> int:
         return 2
 
     print("=" * 68)
-    print("Urban Assist - Phase 2 Evaluation (online)")
+    print("Urban Assist - Evaluation (online)")
+    print(f"Suite : {args.suite}")
     print(f"Model : {GROQ_MODEL}")
     print(f"Cases : {len(cases)}")
     print("=" * 68)
