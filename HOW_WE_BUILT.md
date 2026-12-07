@@ -109,6 +109,8 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `api/session_store.py` | Thread-safe in-memory session store with idle + absolute TTL expiry (Redis-swappable). |
 | `api/rate_limit.py` | Per-session sliding-window rate limiter. |
 | `tests/test_session_store.py` | Offline tests for session TTL and rate limiting. |
+| `widget/urban-assist-widget.js` | Self-contained embeddable chat widget (Shadow DOM, sessionStorage, calls `/chat`). |
+| `widget/demo.html` | Local demo page that loads the widget. |
 | `requirements.txt` | `groq`, `python-dotenv`, `fastapi`, `uvicorn`. |
 | `.env` | Real secrets (Groq key, SMTP). **Git-ignored.** |
 | `.env.example` | Template to copy when setting up on a new machine. |
@@ -183,6 +185,26 @@ rate limiter protects the model. Example call:
 $body = @{ message = "What does Citiconn do?" } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/chat -ContentType "application/json" -Body $body
 ```
+
+#### Chat widget
+
+`widget/urban-assist-widget.js` is a single-file, embeddable chat widget. It
+renders inside a **Shadow DOM**, so the host site's CSS cannot break it. It
+stores the session id in `sessionStorage` (tab-scoped) and calls `POST /chat`.
+
+Embed on any page:
+
+```html
+<script src="urban-assist-widget.js"
+        data-api-url="https://your-api-domain"
+        data-title="Urban Assist"
+        data-accent="#1c4d5c"
+        data-position="right"></script>
+```
+
+Local demo: start the API, then open `widget/demo.html` in a browser (the demo
+points at `http://127.0.0.1:8000`). Localhost cross-origin calls work because
+the API's CORS is set to `*` in development.
 
 ---
 

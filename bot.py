@@ -192,7 +192,8 @@ class UrbanAssistBot:
             email = data.get("email", "")
             reply = (
                 f"Thank you, {name}. I've forwarded your query to the UrbanFix team. "
-                f"You will receive an email regarding your query soon at {email}."
+                f"You will receive an email regarding your query soon at {email}.\n\n"
+                f"For anything urgent, email {CONTACT_EMAIL} or call {CONTACT_PHONE}."
             )
             return reply, Outcome.ESCALATED
 
@@ -202,7 +203,8 @@ class UrbanAssistBot:
         email = data.get("email", "")
         reply = (
             f"Thank you, {name}. I've shared your details with the UrbanFix team, "
-            f"and they will reach out to you at {email} shortly."
+            f"and they will reach out to you at {email} shortly.\n\n"
+            f"For anything urgent, email {CONTACT_EMAIL} or call {CONTACT_PHONE}."
         )
         return reply, Outcome.LEAD_CAPTURED
 

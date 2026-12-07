@@ -40,6 +40,18 @@ Open http://127.0.0.1:8000/docs to try it. Endpoints: `GET /health`,
 session gets its own bot with TTL-based expiry. See
 [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for details.
 
+## Widget demo
+
+With the API running, open `widget/demo.html` in a browser and click the chat
+bubble. To embed on a real page:
+
+```html
+<script src="urban-assist-widget.js" data-api-url="https://your-api-domain"></script>
+```
+
+The widget is a single file (`widget/urban-assist-widget.js`) and runs in a
+Shadow DOM so it won't clash with the site's styles.
+
 ## Security
 
 `.env` (API keys, SMTP credentials) and runtime logs are git-ignored and must

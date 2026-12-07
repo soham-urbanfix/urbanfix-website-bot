@@ -14,6 +14,12 @@ import json
 import re
 from typing import Optional
 
+from config import (
+    COMPANY_EMAIL_ADDRESSES,
+    COMPANY_EMAIL_DOMAIN,
+    COMPANY_PHONE_LAST10,
+    RESERVED_LEAD_NAMES,
+)
 from groq_client import GroqClient
 from prompts import LEAD_EXTRACTION_PROMPT
 
@@ -36,6 +42,16 @@ FIELD_LABELS = {
     "email": "email address",
     "subject": "subject",
 }
+
+# Reject sentence-like "names" such as "Jay Patel who is the founder". A person's
+# name is short and should not contain question/role words.
+NAME_STOPWORDS = {
+    "who", "is", "are", "am", "the", "i", "my", "name", "founder", "cofounder",
+    "co-founder", "ceo", "cto", "coo", "manager", "director", "and", "of", "at",
+    "from", "company", "urbanfix", "please", "hi", "hello", "thanks",
+}
+# Letters, spaces and the few punctuation marks real names use. 2-60 chars.
+NAME_RE = re.compile(r"[A-Za-z][A-Za-z .'\-]{1,59}")
 
 
 class LeadCollector:
@@ -93,6 +109,12 @@ class LeadCollector:
         current = self.next_missing()
         before = set(self.data)
 
+        # Reject the company's own details before the model can extract them.
+        if current:
+            reserved = self._reserved_message(current, text)
+            if reserved:
+                return f"{reserved} {FIELD_QUESTIONS[current]}", False
+
         self._extract(text)
         self._regex_fill(text)
         self._fallback_fill(text, current)
@@ -126,19 +148,35 @@ class LeadCollector:
         if field == "email":
             if not EMAIL_RE.fullmatch(value):
                 return False
+            if self._is_reserved_email(value):
+                return False
             self.data["email"] = value.lower()
         elif field == "phone":
             digits = re.sub(r"\D", "", value)
             if not 7 <= len(digits) <= 15:
                 return False
+            if self._is_reserved_phone(value):
+                return False
             self.data["phone"] = value
         elif field == "name":
-            # A name should not be an email or contain digits.
-            if "@" in value or any(ch.isdigit() for ch in value):
+            # Strip phrases like "my name is" before validating.
+            cleaned = self._clean_name(value)
+            # A name should not be an email, contain digits, or look like a
+            # sentence. This blocks e.g. "Jay Patel who is the founder".
+            if "@" in cleaned or any(ch.isdigit() for ch in cleaned):
                 return False
-            if not 2 <= len(value) <= 60:
+            if not 2 <= len(cleaned) <= 60:
                 return False
-            self.data["name"] = value
+            if not NAME_RE.fullmatch(cleaned):
+                return False
+            words = cleaned.split()
+            if not 1 <= len(words) <= 4:
+                return False
+            if any(word.strip(".'-").lower() in NAME_STOPWORDS for word in words):
+                return False
+            if self._is_reserved_name(cleaned):
+                return False
+            self.data["name"] = " ".join(words)
         elif field == "subject":
             if len(value) < 2:
                 return False
@@ -204,3 +242,50 @@ class LeadCollector:
         if not 2 <= len(cleaned) <= 60:
             return False
         return 1 <= len(cleaned.split()) <= 4
+
+    # ------------------------------------------------------------------
+    # Reserved-info guardrails (the company's own details)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _is_reserved_email(value: str) -> bool:
+        email = value.strip().lower()
+        if email in COMPANY_EMAIL_ADDRESSES:
+            return True
+        if "@" in email:
+            domain = email.split("@", 1)[1]
+            return domain == COMPANY_EMAIL_DOMAIN or domain.endswith(
+                "." + COMPANY_EMAIL_DOMAIN
+            )
+        return False
+
+    @staticmethod
+    def _is_reserved_phone(value: str) -> bool:
+        digits = re.sub(r"\D", "", value)
+        return len(digits) >= 10 and digits[-10:] == COMPANY_PHONE_LAST10
+
+    def _is_reserved_name(self, value: str) -> bool:
+        return self._clean_name(value).strip().lower() in RESERVED_LEAD_NAMES
+
+    def _reserved_message(self, field: str, text: str) -> Optional[str]:
+        """Return a specific re-ask message if the input uses company details."""
+        if field == "email":
+            match = EMAIL_RE.search(text)
+            candidate = match.group(0) if match else text
+            if self._is_reserved_email(candidate):
+                return (
+                    "Please use your own email address - the company's contact "
+                    "email can't be submitted here."
+                )
+        elif field == "phone":
+            if self._is_reserved_phone(text):
+                return (
+                    "Please use your own phone number - the company's contact "
+                    "number can't be submitted here."
+                )
+        elif field == "name":
+            if self._is_reserved_name(text):
+                return (
+                    "That name belongs to the UrbanFix team. Please enter your "
+                    "own full name."
+                )
+        return None

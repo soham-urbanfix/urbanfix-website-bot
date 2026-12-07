@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -39,6 +40,22 @@ WHATSAPP_URL = "https://wa.me/916357510335"
 LINKEDIN_URL = (
     "https://www.linkedin.com/company/urbanfixed/posts/?feedView=all"
 )
+
+# ---------------------------------------------------------------------------
+# Company identity values that must never be accepted as a *visitor's own* lead
+# details. This blocks internal/test submissions and simple spoofing (e.g. using
+# the company phone/email or the founder's name as a lead). Adjust the name list
+# if it becomes too strict.
+# ---------------------------------------------------------------------------
+COMPANY_EMAIL_ADDRESSES = {CONTACT_EMAIL.lower(), LEAD_EMAIL.lower()}
+_website_host = urlparse(WEBSITE).hostname or "theurbanfix.com"
+# e.g. "www.theurbanfix.com" -> "theurbanfix.com"
+COMPANY_EMAIL_DOMAIN = (
+    _website_host[4:] if _website_host.startswith("www.") else _website_host
+)
+# Last 10 digits so "+91 6357510335" and "6357510335" are treated the same.
+COMPANY_PHONE_LAST10 = "".join(ch for ch in CONTACT_PHONE if ch.isdigit())[-10:]
+RESERVED_LEAD_NAMES = {"jay patel"}
 
 # ---------------------------------------------------------------------------
 # Groq settings. The model is configurable so it can be swapped without code

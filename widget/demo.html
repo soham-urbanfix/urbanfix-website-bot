@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Urban Assist - Widget Demo</title>
+    <style>
+      :root {
+        --teal: #1c4d5c;
+        --teal-dark: #163d49;
+        --muted: #5c6b73;
+        --bg: #f4f7f8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: #16232b;
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid #e3e8ec;
+        padding: 16px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand { font-weight: 800; color: var(--teal); letter-spacing: .5px; font-size: 20px; }
+      nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 14px; }
+      nav a:hover { color: var(--teal); }
+      .hero {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 80px 28px 60px;
+      }
+      .hero h1 {
+        font-size: clamp(34px, 6vw, 64px);
+        line-height: .98;
+        color: var(--teal);
+        margin: 0 0 20px;
+        letter-spacing: -1px;
+      }
+      .hero p { color: var(--muted); font-size: 18px; max-width: 600px; line-height: 1.5; }
+      .cta { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+      .btn {
+        padding: 12px 22px; border-radius: 8px; font-weight: 600; font-size: 14px;
+        text-decoration: none; display: inline-block;
+      }
+      .btn-primary { background: var(--teal); color: #fff; }
+      .btn-primary:hover { background: var(--teal-dark); }
+      .btn-ghost { border: 1px solid #cdd7dc; color: var(--teal); }
+      .note {
+        max-width: 900px; margin: 0 auto; padding: 0 28px 80px;
+      }
+      .note-box {
+        background: #fff; border: 1px solid #e3e8ec; border-left: 4px solid var(--teal);
+        border-radius: 8px; padding: 18px 20px; color: var(--muted); font-size: 14px; line-height: 1.6;
+      }
+      .note-box strong { color: #16232b; }
+      code {
+        background: #eef3f5; padding: 2px 6px; border-radius: 4px;
+        font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--teal);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">URBANFIX</div>
+      <nav>
+        <a href="#">Products</a>
+        <a href="#">Services</a>
+        <a href="#">About</a>
+        <a href="#">Contact</a>
+      </nav>
+    </header>
+
+    <main class="hero">
+      <h1>BUILD IT.<br />RUN IT.<br />FIX IT.</h1>
+      <p>
+        This is a demo page showing the Urban Assist chat widget. Click the
+        bubble in the bottom corner and ask about our products, services,
+        careers, or how to navigate the site.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#">Book a demo</a>
+        <a class="btn btn-ghost" href="#">Explore products</a>
+      </div>
+    </main>
+
+    <section class="note">
+      <div class="note-box">
+        <strong>Running the demo:</strong> start the API first with
+        <code>python -m uvicorn api.app:app --reload --port 8000</code>, then open
+        this page. The widget posts to <code>http://127.0.0.1:8000</code>.
+        <br /><br />
+        To embed on the real site, add:
+        <br />
+        <code>&lt;script src="urban-assist-widget.js" data-api-url="https://your-api-domain"&gt;&lt;/script&gt;</code>
+      </div>
+    </section>
+
+    <!-- Urban Assist widget -->
+    <script
+      src="./urban-assist-widget.js"
+      data-api-url="http://127.0.0.1:8000"
+      data-title="Urban Assist"
+      data-subtitle="UrbanFix assistant"
+      data-accent="#1c4d5c"
+      data-position="right"
+    ></script>
+  </body>
+</html>
