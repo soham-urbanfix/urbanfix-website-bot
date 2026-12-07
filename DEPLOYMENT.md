@@ -27,7 +27,7 @@ Set these on the host / service (never bake them into the image):
 | `GROQ_MODEL` | No | Default `openai/gpt-oss-120b`. |
 | `URBANFIX_EMAIL` | No | Public contact email. |
 | `LEAD_NOTIFICATION_EMAIL` | No | Internal lead inbox. |
-| `SMTP_*` | No | Enables real email when set. |
+| `SMTP_*` | No | Enables real email when set. Verify with `python scripts/test_email.py`. |
 | `SESSION_IDLE_TTL_SECONDS` / `SESSION_MAX_TTL_SECONDS` | No | Session expiry. |
 | `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` | No | Abuse limits. |
 | `CORS_ORIGINS` | No | **Set to your real site origin(s)** in production, e.g. `https://www.theurbanfix.com`. |

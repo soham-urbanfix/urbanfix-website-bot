@@ -49,6 +49,21 @@ class EmailService:
         )
         return self._deliver(subject, body, LEADS_FILE, {"type": "lead", **lead})
 
+    def send_test(self) -> dict:
+        """Send a test email so SMTP can be verified before launch.
+
+        Returns a status dict. ``queued_local`` means SMTP is not configured;
+        ``sent`` means the mailbox accepted it; ``error_queued: ...`` means the
+        send failed (details included).
+        """
+        body = (
+            "This is a test email from Urban Assist.\n\n"
+            f"If you received this, SMTP is configured correctly.\n"
+            f"Recipient: {LEAD_EMAIL}\n"
+        )
+        status = self._send_email("[Urban Assist] SMTP test", body)
+        return {"status": status, "to": LEAD_EMAIL}
+
     def send_escalation(
         self, contact: dict, query: str = "", transcript: str = ""
     ) -> dict:

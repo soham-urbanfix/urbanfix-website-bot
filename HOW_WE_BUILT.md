@@ -115,6 +115,7 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `.github/workflows/tests.yml` | CI: runs the offline tests on every push / PR (no API key needed). |
 | `Dockerfile` / `.dockerignore` | Container image for the API, ready for AWS. |
 | `DEPLOYMENT.md` | Local Docker run and AWS deployment notes (App Runner / ECS / EC2). |
+| `scripts/test_email.py` | Sends a one-off test email to verify SMTP before launch. |
 | `.env` | Real secrets (Groq key, SMTP). **Git-ignored.** |
 | `.env.example` | Template to copy when setting up on a new machine. |
 | `.gitignore` | Excludes `.env`, logs, `__pycache__`, virtualenvs. |
@@ -227,8 +228,9 @@ the API's CORS is set to `*` in development.
 | `LEAD_NOTIFICATION_EMAIL` | No | Internal inbox that receives leads/escalations. Defaults to `URBANFIX_EMAIL`; set to a test/intern inbox during development. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_USE_TLS` | No | If all set, real email is sent. Otherwise messages are queued to `.jsonl`. |
 | `SESSION_IDLE_TTL_SECONDS` / `SESSION_MAX_TTL_SECONDS` | No | Web session idle/absolute expiry in seconds (defaults 1800 / 86400). |
-| `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` | No | Input length cap and per-session rate limit (defaults 2000 / 30). |
-| `CORS_ORIGINS` | No | Comma-separated allowed widget origins (default `*` for local dev). |
+| `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` | No | Input length cap and per-session burst limit (defaults 2000 / 30 per minute). |
+| `IP_RATE_LIMIT_MAX` / `IP_RATE_LIMIT_WINDOW_SECONDS` | No | Coarse per-IP cap (defaults 30 per 10800s = 3 hours). |
+| `CORS_ORIGINS` | No | Comma-separated allowed widget origins. Use the real site in production. |
 
 > **Why `override=True` in `config.py`?** The machine already had a stale
 > `GROQ_API_KEY` in its environment, and `python-dotenv` does not override
