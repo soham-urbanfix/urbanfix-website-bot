@@ -20,16 +20,18 @@ import logging
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from api.rate_limit import RateLimiter
+from api.rate_limit import RateLimiter, client_ip_from
 from api.session_store import SessionStore
 from bot import UrbanAssistBot
 from config import (
     CORS_ORIGINS,
     GROQ_MODEL,
+    IP_RATE_LIMIT_MAX,
+    IP_RATE_LIMIT_WINDOW_SECONDS,
     MAX_MESSAGE_CHARS,
     RATE_LIMIT_PER_MINUTE,
     SESSION_IDLE_TTL_SECONDS,
@@ -46,8 +48,11 @@ store = SessionStore(
     max_ttl=SESSION_MAX_TTL_SECONDS,
 )
 
-# Protects the model from message bursts from a single session.
+# Protects the model from message bursts from a single session (30/min).
 limiter = RateLimiter(RATE_LIMIT_PER_MINUTE, window_seconds=60)
+
+# Coarse per-IP limit (default: 30 messages per 3 hours), even across sessions.
+ip_limiter = RateLimiter(IP_RATE_LIMIT_MAX, window_seconds=IP_RATE_LIMIT_WINDOW_SECONDS)
 
 
 @asynccontextmanager
@@ -101,12 +106,26 @@ def health() -> HealthResponse:
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest) -> ChatResponse:
+def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
     """Handle one visitor message for a session (created on first call)."""
     message = request.message.strip()
     if not message:
         raise HTTPException(
             status_code=400, detail="message must not be empty or whitespace"
+        )
+
+    # Coarse per-IP cap before we create a bot (30 messages / 3 hours by default).
+    client_ip = client_ip_from(
+        http_request.headers,
+        http_request.client.host if http_request.client else None,
+    )
+    if not ip_limiter.allow(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"You've reached the chat limit ({IP_RATE_LIMIT_MAX} messages). "
+                "Please try again later."
+            ),
         )
 
     session_id, entry = store.get_or_create(request.session_id)

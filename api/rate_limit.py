@@ -10,7 +10,26 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Callable
+from typing import Callable, Mapping, Optional
+
+
+def client_ip_from(headers: Mapping[str, str], client_host: Optional[str]) -> str:
+    """Best-effort real client IP, honouring common proxy headers.
+
+    Behind an ALB / App Runner / reverse proxy, ``request.client.host`` is the
+    proxy, so we prefer ``X-Forwarded-For`` (first hop) and then ``X-Real-IP``.
+    Header lookups are lowercase because Starlette headers are case-insensitive
+    while plain test dicts use lowercase keys.
+    """
+    forwarded = headers.get("x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    real = headers.get("x-real-ip")
+    if real:
+        return real.strip()
+    return client_host or "unknown"
 
 
 class RateLimiter:

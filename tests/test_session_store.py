@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from api.rate_limit import RateLimiter
+from api.rate_limit import RateLimiter, client_ip_from
 from api.session_store import SessionStore
 
 
@@ -128,6 +128,38 @@ class TestRateLimiter(unittest.TestCase):
         self.assertFalse(self.limiter.allow("s1"))
         self.limiter.reset("s1")
         self.assertTrue(self.limiter.allow("s1"))
+
+
+class TestClientIp(unittest.TestCase):
+    def test_forwarded_for_first_hop(self):
+        headers = {"x-forwarded-for": "1.2.3.4, 5.6.7.8"}
+        self.assertEqual(client_ip_from(headers, "9.9.9.9"), "1.2.3.4")
+
+    def test_real_ip_fallback(self):
+        self.assertEqual(client_ip_from({"x-real-ip": "7.7.7.7"}, "9.9.9.9"), "7.7.7.7")
+
+    def test_client_host_fallback(self):
+        self.assertEqual(client_ip_from({}, "9.9.9.9"), "9.9.9.9")
+
+    def test_unknown(self):
+        self.assertEqual(client_ip_from({}, None), "unknown")
+
+
+class TestIpRateLimit(unittest.TestCase):
+    def test_thirty_per_three_hours(self):
+        clock = FakeClock()
+        limiter = RateLimiter(max_calls=30, window_seconds=10800, clock=clock)
+        for _ in range(30):
+            self.assertTrue(limiter.allow("1.2.3.4"))
+        self.assertFalse(limiter.allow("1.2.3.4"))
+        clock.advance(10801)
+        self.assertTrue(limiter.allow("1.2.3.4"))
+
+    def test_ips_are_independent(self):
+        limiter = RateLimiter(max_calls=1, window_seconds=10800, clock=FakeClock())
+        self.assertTrue(limiter.allow("1.1.1.1"))
+        self.assertFalse(limiter.allow("1.1.1.1"))
+        self.assertTrue(limiter.allow("2.2.2.2"))
 
 
 if __name__ == "__main__":

@@ -98,8 +98,14 @@ SESSION_IDLE_TTL_SECONDS = int(os.getenv("SESSION_IDLE_TTL_SECONDS", "1800"))
 SESSION_MAX_TTL_SECONDS = int(os.getenv("SESSION_MAX_TTL_SECONDS", "86400"))
 # Hard cap on an incoming message length to avoid abuse / huge prompts.
 MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "2000"))
-# Simple per-session request limit (sliding 60-second window).
+# Simple per-session request limit (sliding 60-second window) - a burst guard.
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
+# Coarse per-IP limit: at most N messages per IP within the rolling window
+# (default 30 messages per 3 hours).
+IP_RATE_LIMIT_MAX = int(os.getenv("IP_RATE_LIMIT_MAX", "30"))
+IP_RATE_LIMIT_WINDOW_SECONDS = int(
+    os.getenv("IP_RATE_LIMIT_WINDOW_SECONDS", "10800")
+)
 # Allowed browser origins for the widget. "*" is fine for local development;
 # set the real site origin(s) in production.
 CORS_ORIGINS = [
