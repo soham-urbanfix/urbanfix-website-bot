@@ -86,9 +86,10 @@ SESSION_BACKEND=redis
 REDIS_URL=redis://<host>:6379/0
 ```
 
-Note: the per-session and per-IP **rate limiters are still in-process**, so with
-multiple replicas the limits apply per instance. Moving them to Redis is the
-next step for fully consistent limits.
+The per-session and per-IP **rate limiters follow the same backend** by default
+(`RATE_LIMIT_BACKEND` blank = `SESSION_BACKEND`). With Redis, those limits are
+shared across all instances too. Set `RATE_LIMIT_BACKEND` explicitly if you want
+to decouple them.
 
 ---
 

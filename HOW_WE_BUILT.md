@@ -237,8 +237,10 @@ Only serializable state is stored (recent history, in-progress collector,
 metrics), and a per-session Redis lock prevents concurrent turns. The API's
 `/health` shows the active backend.
 
-Note: rate limiters are still in-process, so limits apply per instance until
-they are also moved to Redis.
+The per-session and per-IP **rate limiters follow the same backend** by default
+(`RATE_LIMIT_BACKEND` blank = `SESSION_BACKEND`), using a fixed window
+(`INCR`/`EXPIRE`), so limits are shared across all instances. Set
+`RATE_LIMIT_BACKEND` explicitly to decouple them.
 
 ---
 
@@ -256,6 +258,7 @@ they are also moved to Redis.
 | `IP_RATE_LIMIT_MAX` / `IP_RATE_LIMIT_WINDOW_SECONDS` | No | Coarse per-IP cap (defaults 30 per 10800s = 3 hours). |
 | `CORS_ORIGINS` | No | Comma-separated allowed widget origins. Use the real site in production. |
 | `SESSION_BACKEND` / `REDIS_URL` / `REDIS_PREFIX` | No | Session storage: `memory` (default) or `redis` (shared across instances). |
+| `RATE_LIMIT_BACKEND` | No | Rate-limit storage: blank = follow `SESSION_BACKEND`, or force `memory` / `redis`. |
 
 > **Why `override=True` in `config.py`?** The machine already had a stale
 > `GROQ_API_KEY` in its environment, and `python-dotenv` does not override

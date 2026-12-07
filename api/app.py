@@ -26,7 +26,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from api.rate_limit import RateLimiter, client_ip_from
+from api.rate_limit import build_rate_limiter, client_ip_from
 from api.session_backend import SessionBusyError, build_backend
 from bot import UrbanAssistBot
 from config import (
@@ -46,10 +46,12 @@ logger = logging.getLogger("urban_assist.api")
 backend = build_backend(UrbanAssistBot)
 
 # Protects the model from message bursts from a single session (30/min).
-limiter = RateLimiter(RATE_LIMIT_PER_MINUTE, window_seconds=60)
+limiter = build_rate_limiter(RATE_LIMIT_PER_MINUTE, 60, "session")
 
 # Coarse per-IP limit (default: 30 messages per 3 hours), even across sessions.
-ip_limiter = RateLimiter(IP_RATE_LIMIT_MAX, window_seconds=IP_RATE_LIMIT_WINDOW_SECONDS)
+ip_limiter = build_rate_limiter(
+    IP_RATE_LIMIT_MAX, IP_RATE_LIMIT_WINDOW_SECONDS, "ip"
+)
 
 
 @asynccontextmanager

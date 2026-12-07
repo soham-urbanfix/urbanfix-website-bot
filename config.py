@@ -116,6 +116,11 @@ IP_RATE_LIMIT_WINDOW_SECONDS = int(
 SESSION_BACKEND = os.getenv("SESSION_BACKEND", "memory").strip().lower()
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
 REDIS_PREFIX = os.getenv("REDIS_PREFIX", "urbanassist:sess:").strip()
+
+# Rate-limit storage. Blank means "follow SESSION_BACKEND", so enabling Redis
+# for sessions also makes the limits shared across instances.
+_rate_backend_override = os.getenv("RATE_LIMIT_BACKEND", "").strip().lower()
+RATE_LIMIT_BACKEND = _rate_backend_override or SESSION_BACKEND
 # Allowed browser origins for the widget. "*" is fine for local development;
 # set the real site origin(s) in production.
 CORS_ORIGINS = [

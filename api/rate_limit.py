@@ -10,7 +10,9 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
+
+from config import RATE_LIMIT_BACKEND
 
 
 def client_ip_from(headers: Mapping[str, str], client_host: Optional[str]) -> str:
@@ -64,3 +66,50 @@ class RateLimiter:
         """Clear a key's history (e.g. when its session is reset)."""
         with self._lock:
             self._hits.pop(key, None)
+
+
+class RedisRateLimiter:
+    """Fixed-window rate limiter shared across instances via Redis.
+
+    Uses an atomic INCR per key and sets the expiry on the first hit. A fixed
+    window is simple and predictable; the small burst-at-boundary trade-off is
+    acceptable for chat limits.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        max_calls: int,
+        window_seconds: float,
+        prefix: str = "urbanassist:rl:",
+    ) -> None:
+        self._client = client
+        self._max_calls = int(max_calls)
+        self._window = int(window_seconds)
+        self._prefix = prefix
+
+    def allow(self, key: str) -> bool:
+        """Count a hit and return True while under the limit."""
+        full_key = f"{self._prefix}{key}"
+        current = self._client.incr(full_key)
+        if current == 1:
+            # Start the window on the first hit. INCR is atomic in Redis.
+            self._client.expire(full_key, self._window)
+        return current <= self._max_calls
+
+    def reset(self, key: str) -> None:
+        self._client.delete(f"{self._prefix}{key}")
+
+
+def build_rate_limiter(max_calls: int, window_seconds: float, namespace: str):
+    """Return a memory or Redis limiter based on ``RATE_LIMIT_BACKEND``."""
+    if RATE_LIMIT_BACKEND == "redis":
+        from api.redis_client import get_redis_client
+
+        return RedisRateLimiter(
+            get_redis_client(),
+            max_calls,
+            window_seconds,
+            prefix=f"urbanassist:rl:{namespace}:",
+        )
+    return RateLimiter(max_calls, window_seconds)

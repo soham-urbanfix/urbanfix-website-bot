@@ -14,6 +14,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from api.rate_limit import RedisRateLimiter
 from api.redis_session import RedisSessionStore
 from api.session_backend import InMemoryBackend, RedisBackend, SessionBusyError
 
@@ -54,6 +55,18 @@ class FakeRedis:
         self._data.pop(key, None)
         self._expiry.pop(key, None)
         return 1 if existed else 0
+
+    def incr(self, key: str) -> int:
+        self._purge(key)
+        value = int(self._data.get(key, 0)) + 1
+        self._data[key] = value
+        return value
+
+    def expire(self, key: str, seconds: int) -> bool:
+        if key in self._data:
+            self._expiry[key] = time.time() + seconds
+            return True
+        return False
 
     def scan_iter(self, match=None):
         for key in list(self._data):
@@ -164,6 +177,36 @@ class TestRedisBackend(unittest.TestCase):
                 self.backend.handle("s1", "hi")
         finally:
             self.store.release_lock("s1", token)
+
+
+class TestRedisRateLimiter(unittest.TestCase):
+    def setUp(self) -> None:
+        self.redis = FakeRedis()
+        self.limiter = RedisRateLimiter(
+            self.redis, max_calls=2, window_seconds=60, prefix="rl:test:"
+        )
+
+    def test_fixed_window_limit(self):
+        self.assertTrue(self.limiter.allow("ip1"))
+        self.assertTrue(self.limiter.allow("ip1"))
+        self.assertFalse(self.limiter.allow("ip1"))
+
+    def test_keys_are_independent(self):
+        self.assertTrue(self.limiter.allow("a"))
+        self.assertTrue(self.limiter.allow("a"))
+        self.assertFalse(self.limiter.allow("a"))
+        self.assertTrue(self.limiter.allow("b"))
+
+    def test_reset_clears_key(self):
+        self.limiter.allow("ip1")
+        self.limiter.allow("ip1")
+        self.assertFalse(self.limiter.allow("ip1"))
+        self.limiter.reset("ip1")
+        self.assertTrue(self.limiter.allow("ip1"))
+
+    def test_expiry_set_on_first_hit(self):
+        self.limiter.allow("ip1")
+        self.assertIn("rl:test:ip1", self.redis._expiry)
 
 
 class TestInMemoryBackend(unittest.TestCase):

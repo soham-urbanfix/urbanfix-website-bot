@@ -16,11 +16,11 @@ import time
 import uuid
 from typing import Any, Optional
 
+from api.redis_client import get_redis_client
 from api.redis_session import RedisSessionStore
 from api.session_store import SessionStore
 from config import (
     REDIS_PREFIX,
-    REDIS_URL,
     SESSION_BACKEND,
     SESSION_IDLE_TTL_SECONDS,
     SESSION_MAX_TTL_SECONDS,
@@ -113,11 +113,8 @@ def build_backend(bot_factory: Any):
     """Create the configured backend. Import of the redis package is lazy so
     the memory backend works even if the redis package is not installed."""
     if SESSION_BACKEND == "redis":
-        import redis  # imported only when needed
-
-        client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
         store = RedisSessionStore(
-            client,
+            get_redis_client(),
             idle_ttl=SESSION_IDLE_TTL_SECONDS,
             max_ttl=SESSION_MAX_TTL_SECONDS,
             prefix=REDIS_PREFIX,
