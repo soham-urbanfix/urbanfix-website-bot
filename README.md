@@ -37,8 +37,9 @@ python -m uvicorn api.app:app --reload --port 8000
 
 Open http://127.0.0.1:8000/docs to try it. Endpoints: `GET /health`,
 `POST /chat`, `GET /session/{id}/metrics`, `POST /session/{id}/reset`. Each
-session gets its own bot with TTL-based expiry. See
-[HOW_WE_BUILT.md](HOW_WE_BUILT.md) for details.
+session gets its own bot with TTL-based expiry. Session storage is in memory by
+default; set `SESSION_BACKEND=redis` + `REDIS_URL` to share sessions across
+instances. See [HOW_WE_BUILT.md](HOW_WE_BUILT.md) for details.
 
 ## Widget demo
 

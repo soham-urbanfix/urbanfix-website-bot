@@ -69,14 +69,26 @@ Set these on the host / service (never bake them into the image):
 
 ## 4. Sessions and scaling (important)
 
-Sessions are **in-process for now** (`api/session_store.py`). That means:
+Session storage is selected with `SESSION_BACKEND`:
 
-- **One running instance** is fine for the MVP: each visitor's session lives in
-  that process and expires by TTL.
-- If you run **multiple replicas**, sessions are not shared. Until Redis is
-  added, use **a single instance** or **sticky sessions** on the load balancer.
-- To scale safely later, implement a Redis-backed `SessionStore` (same small
-  interface) and point all replicas at it.
+- **One instance (MVP):** `SESSION_BACKEND=memory` (default) is fine. Each
+  visitor's session lives in the process and expires by TTL.
+- **Multiple replicas:** set `SESSION_BACKEND=redis` and `REDIS_URL` (e.g. an
+  ElastiCache Redis). All instances then share conversation state, so **no
+  sticky sessions are needed**. Each turn loads the JSON state, rebuilds the
+  bot, handles the message and saves it back with an idle TTL (the absolute max
+  is enforced in code). A per-session Redis lock prevents concurrent turns.
+- Only **serializable state** is stored (recent history, in-progress lead
+  collector, metrics) — never live objects or secrets.
+
+```env
+SESSION_BACKEND=redis
+REDIS_URL=redis://<host>:6379/0
+```
+
+Note: the per-session and per-IP **rate limiters are still in-process**, so with
+multiple replicas the limits apply per instance. Moving them to Redis is the
+next step for fully consistent limits.
 
 ---
 

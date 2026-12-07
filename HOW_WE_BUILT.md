@@ -109,6 +109,8 @@ knowledge base is small enough to fit in the prompt; if the content grows, see
 | `api/app.py` | FastAPI HTTP layer: `/chat`, `/health`, `/session/{id}/metrics`, `/session/{id}/reset`. |
 | `api/session_store.py` | Thread-safe in-memory session store with idle + absolute TTL expiry (Redis-swappable). |
 | `api/rate_limit.py` | Per-session sliding-window rate limiter. |
+| `api/session_backend.py` | Selects memory vs Redis session storage behind one interface. |
+| `api/redis_session.py` | Redis-backed session state (JSON + TTL) and per-session lock. |
 | `tests/test_session_store.py` | Offline tests for session TTL and rate limiting. |
 | `widget/urban-assist-widget.js` | Self-contained embeddable chat widget (Shadow DOM, sessionStorage, calls `/chat`). |
 | `widget/demo.html` | Local demo page that loads the widget. |
@@ -217,7 +219,26 @@ Embed on any page:
 
 Local demo: start the API, then open `widget/demo.html` in a browser (the demo
 points at `http://127.0.0.1:8000`). Localhost cross-origin calls work because
-the API's CORS is set to `*` in development.
+the demo origin is in `CORS_ORIGINS`.
+
+#### Redis sessions (scaling)
+
+Sessions live in memory by default. To share them across multiple API instances,
+run Redis and set:
+
+```env
+SESSION_BACKEND=redis
+REDIS_URL=redis://localhost:6379/0
+```
+
+Each turn loads the session's JSON state from Redis, rebuilds the bot, handles
+the message, and saves it back with an idle TTL (absolute max enforced in code).
+Only serializable state is stored (recent history, in-progress collector,
+metrics), and a per-session Redis lock prevents concurrent turns. The API's
+`/health` shows the active backend.
+
+Note: rate limiters are still in-process, so limits apply per instance until
+they are also moved to Redis.
 
 ---
 
@@ -234,6 +255,7 @@ the API's CORS is set to `*` in development.
 | `MAX_MESSAGE_CHARS` / `RATE_LIMIT_PER_MINUTE` | No | Input length cap and per-session burst limit (defaults 2000 / 30 per minute). |
 | `IP_RATE_LIMIT_MAX` / `IP_RATE_LIMIT_WINDOW_SECONDS` | No | Coarse per-IP cap (defaults 30 per 10800s = 3 hours). |
 | `CORS_ORIGINS` | No | Comma-separated allowed widget origins. Use the real site in production. |
+| `SESSION_BACKEND` / `REDIS_URL` / `REDIS_PREFIX` | No | Session storage: `memory` (default) or `redis` (shared across instances). |
 
 > **Why `override=True` in `config.py`?** The machine already had a stale
 > `GROQ_API_KEY` in its environment, and `python-dotenv` does not override
