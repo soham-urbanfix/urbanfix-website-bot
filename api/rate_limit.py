@@ -101,8 +101,44 @@ class RedisRateLimiter:
         self._client.delete(f"{self._prefix}{key}")
 
 
+class UpstashRateLimiter:
+    """Fixed-window rate limiter using the Upstash REST API."""
+
+    def __init__(
+        self,
+        client: Any,
+        max_calls: int,
+        window_seconds: float,
+        prefix: str = "urbanassist:rl:",
+    ) -> None:
+        self._client = client
+        self._max_calls = int(max_calls)
+        self._window = int(window_seconds)
+        self._prefix = prefix
+
+    def allow(self, key: str) -> bool:
+        full_key = f"{self._prefix}{key}"
+        current = int(self._client.execute("INCR", full_key))
+        if current == 1:
+            self._client.execute("EXPIRE", full_key, self._window)
+        return current <= self._max_calls
+
+    def reset(self, key: str) -> None:
+        self._client.execute("DEL", f"{self._prefix}{key}")
+
+
 def build_rate_limiter(max_calls: int, window_seconds: float, namespace: str):
-    """Return a memory or Redis limiter based on ``RATE_LIMIT_BACKEND``."""
+    """Return a memory, Redis or Upstash limiter based on ``RATE_LIMIT_BACKEND``."""
+    if RATE_LIMIT_BACKEND == "upstash":
+        from api.upstash_client import get_upstash_client
+
+        return UpstashRateLimiter(
+            get_upstash_client(),
+            max_calls,
+            window_seconds,
+            prefix=f"urbanassist:rl:{namespace}:",
+        )
+
     if RATE_LIMIT_BACKEND == "redis":
         from api.redis_client import get_redis_client
 

@@ -117,6 +117,11 @@ SESSION_BACKEND = os.getenv("SESSION_BACKEND", "memory").strip().lower()
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
 REDIS_PREFIX = os.getenv("REDIS_PREFIX", "urbanassist:sess:").strip()
 
+# Upstash REST credentials (used when SESSION_BACKEND=upstash). These are the
+# same values the website uses; no rediss:// URL is required.
+UPSTASH_REDIS_REST_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
+UPSTASH_REDIS_REST_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
+
 # Shared secret the website proxy must send in the X-API-Token header. Empty
 # means "disabled" (local dev). In production, set CHAT_API_TOKEN so only our
 # proxy - not arbitrary callers - can use the API.

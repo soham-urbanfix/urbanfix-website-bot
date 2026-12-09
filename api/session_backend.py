@@ -19,6 +19,7 @@ from typing import Any, Optional
 from api.redis_client import get_redis_client
 from api.redis_session import RedisSessionStore
 from api.session_store import SessionStore
+from api.upstash_session import UpstashSessionStore
 from config import (
     REDIS_PREFIX,
     SESSION_BACKEND,
@@ -112,6 +113,17 @@ class RedisBackend:
 def build_backend(bot_factory: Any):
     """Create the configured backend. Import of the redis package is lazy so
     the memory backend works even if the redis package is not installed."""
+    if SESSION_BACKEND == "upstash":
+        from api.upstash_client import get_upstash_client
+
+        store = UpstashSessionStore(
+            get_upstash_client(),
+            idle_ttl=SESSION_IDLE_TTL_SECONDS,
+            max_ttl=SESSION_MAX_TTL_SECONDS,
+            prefix=REDIS_PREFIX,
+        )
+        return RedisBackend(bot_factory, store)
+
     if SESSION_BACKEND == "redis":
         store = RedisSessionStore(
             get_redis_client(),
