@@ -9,6 +9,9 @@ chat_logs.jsonl
 # Temporary logs produced by the evaluation runner.
 eval/.tmp/
 
+# Lambda build output (zip + installed packages).
+build/
+
 # Python noise.
 __pycache__/
 *.py[cod]

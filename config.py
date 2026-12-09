@@ -117,6 +117,11 @@ SESSION_BACKEND = os.getenv("SESSION_BACKEND", "memory").strip().lower()
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
 REDIS_PREFIX = os.getenv("REDIS_PREFIX", "urbanassist:sess:").strip()
 
+# Shared secret the website proxy must send in the X-API-Token header. Empty
+# means "disabled" (local dev). In production, set CHAT_API_TOKEN so only our
+# proxy - not arbitrary callers - can use the API.
+API_AUTH_TOKEN = os.getenv("CHAT_API_TOKEN", "").strip()
+
 # Rate-limit storage. Blank means "follow SESSION_BACKEND", so enabling Redis
 # for sessions also makes the limits shared across instances.
 _rate_backend_override = os.getenv("RATE_LIMIT_BACKEND", "").strip().lower()

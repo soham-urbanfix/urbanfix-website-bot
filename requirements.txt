@@ -4,3 +4,4 @@ python-dotenv>=1.0.0
 fastapi>=0.110
 uvicorn>=0.29
 redis>=5.0
+mangum>=0.17

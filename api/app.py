@@ -22,14 +22,16 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from api.auth import is_authorized
 from api.rate_limit import build_rate_limiter, client_ip_from
 from api.session_backend import SessionBusyError, build_backend
 from bot import UrbanAssistBot
 from config import (
+    API_AUTH_TOKEN,
     CORS_ORIGINS,
     GROQ_MODEL,
     IP_RATE_LIMIT_MAX,
@@ -109,8 +111,15 @@ def health() -> HealthResponse:
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
+def chat(
+    request: ChatRequest,
+    http_request: Request,
+    x_api_token: Optional[str] = Header(default=None, alias="X-API-Token"),
+) -> ChatResponse:
     """Handle one visitor message for a session (created on first call)."""
+    if not is_authorized(x_api_token, API_AUTH_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
     message = request.message.strip()
     if not message:
         raise HTTPException(
