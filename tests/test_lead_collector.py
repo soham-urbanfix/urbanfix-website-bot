@@ -107,6 +107,19 @@ class TestReservedCompanyDetails(unittest.TestCase):
         self.assertFalse(collector._set("name", "Jay Patel"))
         self.assertFalse(collector._set("name", "jay patel"))
 
+    def test_fuzzy_reserved_name_blocked(self):
+        collector = make_collector()
+        self.assertFalse(collector._set("name", "Jaay Patel"))
+
+    def test_middle_name_separates_founder(self):
+        collector = make_collector()
+        self.assertTrue(collector._set("name", "Jay Kumar Patel"))
+        self.assertEqual(collector.data["name"], "Jay Kumar Patel")
+
+    def test_refusal_is_not_a_name(self):
+        collector = make_collector()
+        self.assertFalse(collector._set("name", "no"))
+
     def test_valid_personal_details_still_accepted(self):
         collector = make_collector(("name", "phone", "email"))
         self.assertTrue(collector._set("name", "Rahul Sharma"))
@@ -117,7 +130,14 @@ class TestReservedCompanyDetails(unittest.TestCase):
         collector = make_collector(("name",))
         reply, done = collector.submit("Jay Patel")
         self.assertFalse(done)
-        self.assertIn("own full name", reply.lower())
+        self.assertIn("middle name", reply.lower())
+        self.assertNotIn("name", collector.data)
+
+    def test_submit_rejects_fuzzy_reserved_name(self):
+        collector = make_collector(("name",))
+        reply, done = collector.submit("Jaay Patel")
+        self.assertFalse(done)
+        self.assertIn("middle name", reply.lower())
         self.assertNotIn("name", collector.data)
 
     def test_submit_rejects_reserved_phone(self):

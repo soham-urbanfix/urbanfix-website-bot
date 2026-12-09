@@ -47,6 +47,8 @@ class UrbanAssistBot:
         self.session_id = uuid.uuid4().hex[:8]
         self.collector: Optional[LeadCollector] = None
         self.pending_query: str = ""
+        # Contact details already captured this session, reused for escalation.
+        self.known_contact: dict[str, str] = {}
 
     # ------------------------------------------------------------------
     # Public API
@@ -74,6 +76,7 @@ class UrbanAssistBot:
             "history": list(self.history[-MAX_HISTORY_MESSAGES:]),
             "collector": self.collector.to_state() if self.collector else None,
             "pending_query": self.pending_query,
+            "known_contact": dict(self.known_contact),
             "metrics": self.metrics.to_counts(),
         }
 
@@ -83,6 +86,7 @@ class UrbanAssistBot:
         bot = cls()
         bot.history = list(state.get("history") or [])
         bot.pending_query = state.get("pending_query", "")
+        bot.known_contact = dict(state.get("known_contact") or {})
         collector_state = state.get("collector")
         if collector_state:
             bot.collector = LeadCollector.from_state(bot.client, collector_state)
@@ -138,6 +142,9 @@ class UrbanAssistBot:
             return self._start_collection("lead", LEAD_FIELDS, text, reply)
         if action == "escalate":
             self.pending_query = text
+            # If we already have the visitor's name + email, don't ask again.
+            if self.known_contact.get("name") and self.known_contact.get("email"):
+                return self._escalate_known(text)
             return self._start_collection("escalation", ESCALATION_FIELDS, text, reply)
 
         if action == "pricing":
@@ -227,6 +234,9 @@ class UrbanAssistBot:
 
         delivery = self.email.send_lead(lead=data, transcript=transcript)
         self._system(f"lead delivery={delivery['status']} to={delivery['to']}")
+        self.known_contact = {
+            key: data[key] for key in ("name", "phone", "email") if data.get(key)
+        }
         name = data.get("name", "")
         email = data.get("email", "")
         reply = (
@@ -235,6 +245,24 @@ class UrbanAssistBot:
             f"For anything urgent, email {CONTACT_EMAIL} or call {CONTACT_PHONE}."
         )
         return reply, Outcome.LEAD_CAPTURED
+
+    def _escalate_known(self, text: str) -> str:
+        """Escalate using contact details already captured earlier in the session."""
+        name = self.known_contact.get("name", "")
+        email = self.known_contact.get("email", "")
+        delivery = self.email.send_escalation(
+            contact={"name": name, "email": email},
+            query=text,
+            transcript=self._transcript(),
+        )
+        self._system(f"escalation delivery={delivery['status']} to={delivery['to']}")
+        reply = (
+            f"Thanks, {name}. I'll forward this to the UrbanFix team using the "
+            f"details you already shared. You'll receive an email at {email} soon.\n\n"
+            f"For anything urgent, email {CONTACT_EMAIL} or call {CONTACT_PHONE}."
+        )
+        self._finish_turn(text, reply, Outcome.ESCALATED)
+        return reply
 
     # ------------------------------------------------------------------
     # Navigation helper

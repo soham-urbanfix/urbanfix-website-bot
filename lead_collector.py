@@ -49,6 +49,9 @@ NAME_STOPWORDS = {
     "who", "is", "are", "am", "the", "i", "my", "name", "founder", "cofounder",
     "co-founder", "ceo", "cto", "coo", "manager", "director", "and", "of", "at",
     "from", "company", "urbanfix", "please", "hi", "hello", "thanks",
+    # Refusals should never be stored as a name.
+    "no", "nope", "none", "na", "n/a", "skip", "nothing", "anonymous", "later",
+    "notnow", "dont", "don't", "not",
 }
 # Letters, spaces and the few punctuation marks real names use. 2-60 chars.
 NAME_RE = re.compile(r"[A-Za-z][A-Za-z .'\-]{1,59}")
@@ -282,8 +285,24 @@ class LeadCollector:
         digits = re.sub(r"\D", "", value)
         return len(digits) >= 10 and digits[-10:] == COMPANY_PHONE_LAST10
 
+    @staticmethod
+    def _normalize_name(value: str) -> str:
+        """Lowercase, letters-only, collapse repeated letters (Jaay -> Jay)."""
+        text = re.sub(r"[^a-z ]", "", value.lower())
+        text = re.sub(r"(.)\1+", r"\1", text)
+        return text.replace(" ", "")
+
     def _is_reserved_name(self, value: str) -> bool:
-        return self._clean_name(value).strip().lower() in RESERVED_LEAD_NAMES
+        cleaned = self._clean_name(value)
+        # A middle name or suffix separates the visitor from the founder
+        # (e.g. "Jay Kumar Patel" or "Jay Patel Jr"), so only 2-word names match.
+        if len(cleaned.split()) > 2:
+            return False
+        candidate = self._normalize_name(cleaned)
+        return any(
+            candidate == self._normalize_name(reserved)
+            for reserved in RESERVED_LEAD_NAMES
+        )
 
     def _reserved_message(self, field: str, text: str) -> Optional[str]:
         """Return a specific re-ask message if the input uses company details."""
@@ -304,7 +323,7 @@ class LeadCollector:
         elif field == "name":
             if self._is_reserved_name(text):
                 return (
-                    "That name belongs to the UrbanFix team. Please enter your "
-                    "own full name."
+                    "Jay Patel is also our founder's name. To avoid confusion, "
+                    "please add your middle name (for example, Jay Kumar Patel)."
                 )
         return None
